@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>🐍 Snake.io + أعداء</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            background: #0f0f1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .game-wrapper {
+            background: linear-gradient(145deg, #1a1a2e, #16213e);
+            padding: 24px 24px 20px;
+            border-radius: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 500px;
+            width: 100%;
+            margin: 16px;
+            transition: all 0.2s;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 0 8px 18px 8px;
+            color: #e0e0ff;
+        }
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #f7971e, #ffd200);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .logo span { font-size: 28px; -webkit-text-fill-color: initial; color: #ffd700; }
+        .score-box {
+            background: rgba(255,255,255,0.06);
+            backdrop-filter: blur(4px);
+            padding: 8px 20px;
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.08);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            color: #b8b8ff;
+        }
+        .score-box .score-value { color: #fff; font-size: 24px; min-width: 36px; text-align: center; }
+        .canvas-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1/1;
+            background: #0d0d1a;
+            border-radius: 28px;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.04);
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            touch-action: none;
+        }
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(6px);
+            border-radius: 28px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s ease;
+            padding: 24px;
+            text-align: center;
+        }
+        .overlay.active { opacity: 1; pointer-events: auto; }
+        .overlay .title { font-size: clamp(32px, 10vw, 56px); font-weight: 800; color: #fff; margin-bottom: 4px; letter-spacing: 1px; }
+        .overlay .title .highlight { background: linear-gradient(135deg, #f7971e, #ffd200); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .overlay .subtitle { font-size: clamp(14px, 3.5vw, 20px); color: #a0a0cc; margin-bottom: 18px; font-weight: 400; }
+        .overlay .final-score { font-size: clamp(18px, 4vw, 28px); color: #fff; margin-bottom: 22px; }
+        .overlay .final-score span { color: #ffd700; font-weight: 700; }
+        .btn {
+            background: linear-gradient(135deg, #f7971e, #ffd200);
+            border: none;
+            padding: 14px 48px;
+            border-radius: 60px;
+            font-size: clamp(16px, 4vw, 22px);
+            font-weight: 700;
+            color: #0f0f1a;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.2s;
+            box-shadow: 0 8px 28px rgba(247,151,30,0.35);
+            letter-spacing: 0.5px;
+            touch-action: manipulation;
+        }
+        .btn:hover { transform: scale(1.03); box-shadow: 0 10px 36px rgba(247,151,30,0.5); }
+        .btn:active { transform: scale(0.95); }
+        .btn-secondary {
+            background: rgba(255,255,255,0.08);
+            color: #c0c0ee;
+            box-shadow: none;
+            border: 1px solid rgba(255,255,255,0.1);
+            padding: 10px 28px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .btn-secondary:hover { background: rgba(255,255,255,0.14); box-shadow: none; transform: scale(1.02); }
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(3,1fr);
+            gap: 10px;
+            width: 100%;
+            max-width: 300px;
+            margin-top: 18px;
+            touch-action: none;
+        }
+        .ctrl-btn {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 18px;
+            padding: 16px 0;
+            font-size: 28px;
+            color: #8888bb;
+            cursor: pointer;
+            transition: background 0.1s, transform 0.1s;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            aspect-ratio: 1/1;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .ctrl-btn:active {
+            background: rgba(255,215,0,0.15);
+            transform: scale(0.92);
+            border-color: rgba(255,215,0,0.2);
+        }
+        .ctrl-btn.empty { background: transparent; border: none; box-shadow: none; pointer-events: none; }
+        .ctrl-btn.up { grid-column: 2; grid-row: 1; }
+        .ctrl-btn.left { grid-column: 1; grid-row: 2; }
+        .ctrl-btn.right { grid-column: 3; grid-row: 2; }
+        .ctrl-btn.down { grid-column: 2; grid-row: 3; }
+        @media (max-width:480px) {
+            .game-wrapper { padding: 12px 12px 16px; border-radius: 28px; margin: 8px; }
+            .header { padding-bottom: 12px; }
+            .logo { font-size: 17px; gap: 6px; }
+            .logo span { font-size: 20px; }
+            .score-box { padding: 4px 14px; font-size: 14px; }
+            .score-box .score-value { font-size: 18px; min-width: 28px; }
+            .controls { gap: 8px; max-width: 220px; margin-top: 12px; }
+            .ctrl-btn { border-radius: 14px; font-size: 20px; padding: 12px 0; }
+            .btn { padding: 12px 32px; font-size: 18px; }
+        }
+        @media (min-width:600px) { .controls { display: none; } }
+        @media (max-width:599px) { .controls { display: grid; } }
+        /* تلميحة المفاتيح الجديدة */
+        .key-hint {
+            color: #555588;
+            font-size: 13px;
+            margin-top: 12px;
+            letter-spacing: 1px;
+            background: rgba(255,255,255,0.03);
+            padding: 6px 16px;
+            border-radius: 30px;
+            border: 1px solid rgba(255,255,255,0.04);
+        }
+        .key-hint kbd {
+            background: #222244;
+            color: #ddddff;
+            padding: 2px 10px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 700;
+            margin: 0 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper">
+        <div class="header">
+            <div class="logo"><span>🐍</span> Snake.io</div>
+            <div class="score-box">🏆 <span class="score-value" id="scoreDisplay">0</span></div>
+        </div>
+        <div class="canvas-wrap">
+            <canvas id="gameCanvas" width="400" height="400"></canvas>
+            <div class="overlay active" id="overlay">
+                <div class="title" id="overlayTitle"><span class="highlight">Snake</span>.io</div>
+                <div class="subtitle" id="overlaySub">تجنب الأعداء 🔴 وكل الطعام 🟡</div>
+                <div class="final-score" id="overlayScore" style="display:none;"></div>
+                <button class="btn" id="mainBtn">▶ &nbsp;Play</button>
+                <button class="btn btn-secondary" id="howToBtn">❓ كيف تلعب</button>
+            </div>
+        </div>
+        <div class="controls" id="controls">
+            <div class="ctrl-btn empty"></div>
+            <div class="ctrl-btn up" data-dir="up">⬆</div>
+            <div class="ctrl-btn empty"></div>
+            <div class="ctrl-btn left" data-dir="left">⬅</div>
+            <div class="ctrl-btn empty"></div>
+            <div class="ctrl-btn right" data-dir="right">➡</div>
+            <div class="ctrl-btn empty"></div>
+            <div class="ctrl-btn down" data-dir="down">⬇</div>
+            <div class="ctrl-btn empty"></div>
+        </div>
+        <div class="key-hint">
+            ⌨️ <kbd>Z</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>E</kbd> أو الأسهم
+        </div>
+    </div>
+
+
+    <script>
+        (() => {
+            'use strict';
+
+            // ── DOM ──
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const scoreSpan = document.getElementById('scoreDisplay');
+            const overlay = document.getElementById('overlay');
+            const mainBtn = document.getElementById('mainBtn');
+            const howToBtn = document.getElementById('howToBtn');
+            const overlayTitle = document.getElementById('overlayTitle');
+            const overlaySub = document.getElementById('overlaySub');
+            const overlayScore = document.getElementById('overlayScore');
+
+            const SIZE = 400;
+            const GRID = 20;
+            const CELL = SIZE / GRID;
+
+            // ── Snake ──
+            let snake = [];
+            let direction = { dx: 1, dy: 0 };
+            let nextDirection = { dx: 1, dy: 0 };
+            let food = null;
+            let score = 0;
+
+            // ── Enemies (الأعداء) ──
+            let enemies = [];
+            const ENEMY_COUNT = 2;
+            let enemyMoveCounter = 0;
+
+            // ── Game state ──
+            let gameRunning = false;
+            let gameOver = false;
+            let animationId = null;
+            let lastTime = 0;
+            let moveInterval = 150;
+            let accumulator = 0;
+            const BASE_INTERVAL = 150;
+            const MIN_INTERVAL = 60;
+
+            // ── Init ──
+            function initGame() {
+                const mid = Math.floor(GRID / 2);
+                snake = [
+                    { x: mid, y: mid },
+                    { x: mid - 1, y: mid },
+                    { x: mid - 2, y: mid }
+                ];
+                direction = { dx: 1, dy: 0 };
+                nextDirection = { dx: 1, dy: 0 };
+                score = 0;
+                gameOver = false;
+                gameRunning = true;
+                moveInterval = BASE_INTERVAL;
+                accumulator = 0;
+                enemyMoveCounter = 0;
+                updateScore();
+                spawnFood();
+                spawnEnemies(ENEMY_COUNT);
+                hideOverlay();
+            }
+
+            // ── Food ──
+            function spawnFood() {
+                for (let i = 0; i < 1000; i++) {
+                    const fx = Math.floor(Math.random() * GRID);
+                    const fy = Math.floor(Math.random() * GRID);
+                    if (!snake.some(seg => seg.x === fx && seg.y === fy) &&
+                        !enemies.some(e => e.x === fx && e.y === fy)) {
+                        food = { x: fx, y: fy };
+                        return;
+                    }
+                }
+                // Board full -> win
+                gameOver = true;
+                gameRunning = false;
+                showOverlay('🎉', 'You win!', 'لوحة كاملة!', false);
+            }
+
+            // ── Enemies ──
+            function spawnEnemies(count) {
+                enemies = [];
+                for (let i = 0; i < count; i++) {
+                    let attempts = 0;
+                    let pos;
+                    let found = false;
+                    while (!found && attempts < 500) {
+                        const ex = Math.floor(Math.random() * GRID);
+                        const ey = Math.floor(Math.random() * GRID);
+                        if (!snake.some(seg => seg.x === ex && seg.y === ey) &&
+                            !(food && food.x === ex && food.y === ey) &&
+                            !enemies.some(e => e.x === ex && e.y === ey)) {
+                            pos = { x: ex, y: ey };
+                            found = true;
+                            break;
+                        }
+                        attempts++;
+                    }
+                    if (found) {
+                        const dirs = [
+                            { dx: 1, dy: 0 }, { dx: -1, dy: 0 },
+                            { dx: 0, dy: 1 }, { dx: 0, dy: -1 }
+                        ];
+                        const d = dirs[Math.floor(Math.random() * dirs.length)];
+                        enemies.push({ x: pos.x, y: pos.y, dx: d.dx, dy: d.dy });
+                    }
+                }
+            }
+
+            function updateEnemies() {
+                if (!gameRunning || gameOver) return;
+                enemyMoveCounter++;
+                // نحرك الأعداء كل خطوتين من الأفعى
+                if (enemyMoveCounter % 2 !== 0) return;
+
+                for (let e of enemies) {
+                    let nx = e.x + e.dx;
+                    let ny = e.y + e.dy;
+
+                    // ارتطام بالجدار -> عكس الاتجاه
+                    if (nx < 0 || nx >= GRID) {
+                        e.dx *= -1;
+                        nx = e.x + e.dx;
+                    }
+                    if (ny < 0 || ny >= GRID) {
+                        e.dy *= -1;
+                        ny = e.y + e.dy;
+                    }
+
+                    // تأكد ألا يتداخل مع الأعداء الآخرين (تجنب التراكم)
+                    const collision = enemies.some(other => other !== e && other.x === nx && other.y === ny);
+                    if (!collision) {
+                        e.x = nx;
+                        e.y = ny;
+                    } else {
+                        // لو تصادم مع عدو آخر، نعكس الاتجاهين
+                        e.dx *= -1;
+                        e.dy *= -1;
+                        // نحاول تحريكه في الاتجاه المعكوس
+                        let altX = e.x + e.dx;
+                        let altY = e.y + e.dy;
+                        if (altX >= 0 && altX < GRID && altY >= 0 && altY < GRID &&
+                            !enemies.some(other => other !== e && other.x === altX && other.y === altY)) {
+                            e.x = altX;
+                            e.y = altY;
+                        }
+                    }
+                }
+            }
+
+            function checkEnemyCollision(head) {
+                return enemies.some(e => e.x === head.x && e.y === head.y);
+            }
+
+            // ── Score & Speed ──
+            function updateScore() {
+                scoreSpan.textContent = score;
+            }
+            function updateSpeed() {
+                const reduction = Math.min(score * 2, BASE_INTERVAL - MIN_INTERVAL);
+                moveInterval = Math.max(MIN_INTERVAL, BASE_INTERVAL - reduction);
+            }
+
+            // ── Move Snake ──
+            function moveSnake() {
+                if (!gameRunning || gameOver) return false;
+
+                const { dx, dy } = nextDirection;
+                if (!(direction.dx === -dx && direction.dy === -dy)) {
+                    direction = { dx, dy };
+                }
+
+                const head = snake[0];
+                const newHead = {
+                    x: head.x + direction.dx,
+                    y: head.y + direction.dy
+                };
+
+                // Wall
+                if (newHead.x < 0 || newHead.x >= GRID || newHead.y < 0 || newHead.y >= GRID) {
+                    endGame();
+                    return false;
+                }
+
+                // Enemy collision
+                if (checkEnemyCollision(newHead)) {
+                    endGame();
+                    return false;
+                }
+
+                const ate = food && newHead.x === food.x && newHead.y === food.y;
+                let newSnake = [newHead, ...snake];
+                if (!ate) newSnake.pop();
+
+                // Self collision
+                const headCollision = newSnake.slice(1).some(seg => seg.x === newHead.x && seg.y === newHead.y);
+                if (headCollision) {
+                    endGame();
+                    return false;
+                }
+
+                snake = newSnake;
+
+                if (ate) {
+                    score++;
+                    updateScore();
+                    updateSpeed();
+                    spawnFood();
+                }
+
+                return true;
+            }
+
+            // ── End Game ──
+            function endGame() {
+                if (gameOver) return;
+                gameOver = true;
+                gameRunning = false;
+                showOverlay('💀', 'Game Over', `النقاط: <span>${score}</span>`, true);
+            }
+
+            // ── Overlay ──
+            function showOverlay(emoji, title, subtitle, isGameOver) {
+                overlayTitle.innerHTML = `${emoji} ${title}`;
+                overlaySub.textContent = isGameOver ? '' : subtitle;
+                if (isGameOver) {
+                    overlayScore.style.display = 'block';
+                    overlayScore.innerHTML = subtitle;
+                } else {
+                    overlayScore.style.display = 'none';
+                }
+                mainBtn.textContent = isGameOver ? '🔄  Play Again' : '▶  Play';
+                overlay.classList.add('active');
+            }
+            function hideOverlay() {
+                overlay.classList.remove('active');
+            }
+
+            // ── Main Button ──
+            function handleMainButton() {
+                if (gameRunning) return;
+                initGame();
+                if (animationId) cancelAnimationFrame(animationId);
+                lastTime = performance.now();
+                accumulator = 0;
+                animationId = requestAnimationFrame(gameLoop);
+            }
+
+            // ── Draw ──
+            function draw() {
+                ctx.clearRect(0, 0, SIZE, SIZE);
+
+                // خلفية متدرجة
+                const grad = ctx.createRadialGradient(200, 200, 0, 200, 200, 280);
+                grad.addColorStop(0, '#1a1a2e');
+                grad.addColorStop(1, '#0a0a14');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, SIZE, SIZE);
+
+                // شبكة خافتة
+                ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+                ctx.lineWidth = 0.5;
+                for (let i = 0; i <= GRID; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(i * CELL, 0);
+                    ctx.lineTo(i * CELL, SIZE);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(0, i * CELL);
+                    ctx.lineTo(SIZE, i * CELL);
+                    ctx.stroke();
+                }
+
+                // ── Food ──
+                if (food) {
+                    const fx = food.x * CELL + CELL / 2;
+                    const fy = food.y * CELL + CELL / 2;
+                    const radius = CELL * 0.4;
+                    const glow = ctx.createRadialGradient(fx, fy, 0, fx, fy, radius * 2.5);
+                    glow.addColorStop(0, 'rgba(255,215,0,0.5)');
+                    glow.addColorStop(1, 'rgba(255,215,0,0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, radius * 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    const gradF = ctx.createRadialGradient(fx - 3, fy - 3, 0, fx, fy, radius);
+                    gradF.addColorStop(0, '#ffe87a');
+                    gradF.addColorStop(0.6, '#f7b731');
+                    gradF.addColorStop(1, '#d4890a');
+                    ctx.shadowColor = '#ffd700';
+                    ctx.shadowBlur = 22;
+                    ctx.fillStyle = gradF;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+                    ctx.beginPath();
+                    ctx.arc(fx - 3, fy - 4, radius * 0.25, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // ── Enemies ──
+                for (let e of enemies) {
+                    const cx = e.x * CELL + CELL / 2;
+                    const cy = e.y * CELL + CELL / 2;
+                    const rad = CELL * 0.42;
+
+                    // هالة حمراء
+                    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad * 2.2);
+                    glow.addColorStop(0, 'rgba(255,0,0,0.35)');
+                    glow.addColorStop(1, 'rgba(255,0,0,0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, rad * 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // جسم العدو
+                    const gradE = ctx.createRadialGradient(cx - 2, cy - 2, 0, cx, cy, rad);
+                    gradE.addColorStop(0, '#ff5555');
+                    gradE.addColorStop(0.7, '#cc1111');
+                    gradE.addColorStop(1, '#880000');
+                    ctx.shadowColor = '#ff3333';
+                    ctx.shadowBlur = 18;
+                    ctx.fillStyle = gradE;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+
+                    // عيون شريرة
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(cx - 4, cy - 3, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(cx + 4, cy - 3, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#000000';
+                    ctx.beginPath();
+                    ctx.arc(cx - 5, cy - 2, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(cx + 3, cy - 2, 2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // فم غاضب (قوس)
+                    ctx.strokeStyle = '#440000';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy + 3, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+                    ctx.stroke();
+                }
+
+                // ── Snake ──
+                if (!snake.length) return;
+                const len = snake.length;
+                for (let i = 0; i < len; i++) {
+                    const seg = snake[i];
+                    const x = seg.x * CELL;
+                    const y = seg.y * CELL;
+                    const pad = i === 0 ? 1 : 2;
+                    const radius = (CELL - pad * 2) / 2;
+                    let color;
+                    if (i === 0) color = '#f7d44a';
+                    else {
+                        const t = i / len;
+                        const r = Math.round(30 + t * 20);
+                        const g = Math.round(200 - t * 40);
+                        const b = Math.round(80 + t * 30);
+                        color = `rgb(${r}, ${g}, ${b})`;
+                    }
+                    if (i === 0) {
+                        ctx.shadowColor = 'rgba(247,212,74,0.3)';
+                        ctx.shadowBlur = 16;
+                    } else ctx.shadowBlur = 0;
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.roundRect(x + pad, y + pad, CELL - pad * 2, CELL - pad * 2, 6);
+                    ctx.fill();
+                    if (i === 0) {
+                        ctx.shadowBlur = 0;
+                        ctx.fillStyle = '#0f0f1a';
+                        let ex1, ey1, ex2, ey2;
+                        const d = direction;
+                        const eyeR = 3;
+                        if (d.dx === 1) {
+                            ex1 = x + CELL - 7; ey1 = y + 5;
+                            ex2 = x + CELL - 7; ey2 = y + CELL - 5;
+                        } else if (d.dx === -1) {
+                            ex1 = x + 7; ey1 = y + 5;
+                            ex2 = x + 7; ey2 = y + CELL - 5;
+                        } else if (d.dy === -1) {
+                            ex1 = x + 5; ey1 = y + 7;
+                            ex2 = x + CELL - 5; ey2 = y + 7;
+                        } else {
+                            ex1 = x + 5; ey1 = y + CELL - 7;
+                            ex2 = x + CELL - 5; ey2 = y + CELL - 7;
+                        }
+                        ctx.beginPath();
+                        ctx.arc(ex1, ey1, eyeR, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.arc(ex2, ey2, eyeR, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = 'white';
+                        ctx.beginPath();
+                        ctx.arc(ex1 + d.dx * 1.5, ey1 + d.dy * 1.5, 1.2, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.beginPath();
+                        ctx.arc(ex2 + d.dx * 1.5, ey2 + d.dy * 1.5, 1.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+                ctx.shadowBlur = 0;
+            }
+
+            // ── roundRect polyfill ──
+            if (!CanvasRenderingContext2D.prototype.roundRect) {
+                CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+                    if (r > w / 2) r = w / 2;
+                    if (r > h / 2) r = h / 2;
+                    this.moveTo(x + r, y);
+                    this.lineTo(x + w - r, y);
+                    this.quadraticCurveTo(x + w, y, x + w, y + r);
+                    this.lineTo(x + w, y + h - r);
+                    this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                    this.lineTo(x + r, y + h);
+                    this.quadraticCurveTo(x, y + h, x, y + h - r);
+                    this.lineTo(x, y + r);
+                    this.quadraticCurveTo(x, y, x + r, y);
+                    this.closePath();
+                    return this;
+                };
+            }
+
+            // ── Game Loop ──
+            function gameLoop(timestamp) {
+                if (!gameRunning && !gameOver) {
+                    animationId = requestAnimationFrame(gameLoop);
+                    return;
+                }
+                if (gameRunning && !gameOver) {
+                    const delta = timestamp - lastTime;
+                    lastTime = timestamp;
+                    accumulator += delta;
+                    while (accumulator >= moveInterval) {
+                        accumulator -= moveInterval;
+                        const moved = moveSnake();
+                        if (!moved) break;
+                        // تحديث الأعداء بعد كل حركة ناجحة
+                        updateEnemies();
+                    }
+                }
+                draw();
+                animationId = requestAnimationFrame(gameLoop);
+            }
+
+            // ── Direction ──
+            function setDirection(dx, dy) {
+                if (!gameRunning || gameOver) return;
+                if (direction.dx === -dx && direction.dy === -dy) return;
+                nextDirection = { dx, dy };
+            }
+
+            // ── Keyboard ──
+            function handleKey(e) {
+                const key = e.key;
+                const code = e.code;
+                // منع التمرير
+                if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','KeyZ','KeyS','KeyA','KeyE'].includes(code) ||
+                    ['z','s','a','e'].includes(key.toLowerCase())) {
+                    e.preventDefault();
+                }
+
+                // أسهم عادية
+                if (key === 'ArrowUp') setDirection(0, -1);
+                else if (key === 'ArrowDown') setDirection(0, 1);
+                else if (key === 'ArrowLeft') setDirection(-1, 0);
+                else if (key === 'ArrowRight') setDirection(1, 0);
+
+                // أزرار جديدة: Z (فوق), S (تحت), A (يسار), E (يمين)
+                else if (key === 'z' || key === 'Z') setDirection(0, -1);
+                else if (key === 's' || key === 'S') setDirection(0, 1);
+                else if (key === 'a' || key === 'A') setDirection(-1, 0);
+                else if (key === 'e' || key === 'E') setDirection(1, 0);
+
+                else if (key === ' ' || key === 'Space') {
+                    if (!gameRunning) handleMainButton();
+                }
+            }
+
+            // ── Touch / Swipe ──
+            let touchStartX = 0, touchStartY = 0;
+            function handleTouchStart(e) {
+                const touch = e.touches[0];
+                if (!touch) return;
+                const rect = canvas.getBoundingClientRect();
+                touchStartX = touch.clientX - rect.left;
+                touchStartY = touch.clientY - rect.top;
+            }
+            function handleTouchEnd(e) {
+                if (touchStartX === 0 && touchStartY === 0) return;
+                const rect = canvas.getBoundingClientRect();
+                let endX = touchStartX, endY = touchStartY;
+                if (e.changedTouches && e.changedTouches.length > 0) {
+                    const t = e.changedTouches[0];
+                    endX = t.clientX - rect.left;
+                    endY = t.clientY - rect.top;
+                }
+                const dx = endX - touchStartX;
+                const dy = endY - touchStartY;
+                const absDx = Math.abs(dx);
+                const absDy = Math.abs(dy);
+                if (Math.max(absDx, absDy) < 15) return;
+                if (absDx > absDy) setDirection(dx > 0 ? 1 : -1, 0);
+                else setDirection(0, dy > 0 ? 1 : -1);
+                touchStartX = 0; touchStartY = 0;
+            }
+
+            // ── Mobile buttons ──
+            function setupControls() {
+                document.querySelectorAll('.ctrl-btn[data-dir]').forEach(btn => {
+                    const handler = (e) => {
+                        e.preventDefault();
+                        const dir = btn.dataset.dir;
+                        if (dir === 'up') setDirection(0, -1);
+                        else if (dir === 'down') setDirection(0, 1);
+                        else if (dir === 'left') setDirection(-1, 0);
+                        else if (dir === 'right') setDirection(1, 0);
+                    };
+                    btn.addEventListener('touchstart', handler, { passive: false });
+                    btn.addEventListener('mousedown', handler);
+                });
+            }
+
+            // ── How to play ──
+            function showHowTo() {
+                alert(
+                    '🐍 كيفية اللعب\n\n' +
+                    '🎮 التحكم:\n' +
+                    '• أسهم لوحة المفاتيح ↑ ↓ ← →\n' +
+                    '• أو استخدم Z (فوق) S (تحت) A (يسار) E (يمين)\n' +
+                    '• على الهاتف استخدم الأزرار الظاهرة\n\n' +
+                    '⚠️ تجنّب الأعداء الحمر 🔴\n' +
+                    '🍎 كل الطعام الأصفر 🟡 لتكبر وتزيد النقاط\n' +
+                    '🚫 لا تصطدم بالجدار أو بذيلك\n\n' +
+                    'كلما زادت النقاط زادت السرعة!\n' +
+                    'حظاً موفقاً 🍀'
+                );
+            }
+
+            // ── Events ──
+            window.addEventListener('keydown', handleKey);
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: true });
+            canvas.addEventListener('touchend', handleTouchEnd, { passive: true });
+            mainBtn.addEventListener('click', handleMainButton);
+            howToBtn.addEventListener('click', showHowTo);
+            setupControls();
+
+            // ── الحالة الابتدائية ──
+            snake = [
+                { x: 10, y: 10 },
+                { x: 9, y: 10 },
+                { x: 8, y: 10 }
+            ];
+            direction = { dx: 1, dy: 0 };
+            nextDirection = { dx: 1, dy: 0 };
+            food = { x: 15, y: 10 };
+            enemies = [
+                { x: 3, y: 3, dx: 1, dy: 0 },
+                { x: 16, y: 16, dx: 0, dy: -1 }
+            ];
+            score = 0;
+            updateScore();
+            draw();
+            showOverlay('🐍', '<span class="highlight">Snake</span>.io', 'تجنب الأعداء 🔴 وكل الطعام 🟡', false);
+            overlayScore.style.display = 'none';
+
+            lastTime = performance.now();
+            animationId = requestAnimationFrame(gameLoop);
+
+            // منع التمرير
+            window.addEventListener('keydown', (e) => {
+                if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','KeyZ','KeyS','KeyA','KeyE'].includes(e.code) ||
+                    ['z','s','a','e'].includes(e.key.toLowerCase())) {
+                    e.preventDefault();
+                }
+            }, { passive: false });
+
+            console.log('🐍 Snake.io مع الأعداء والمفاتيح الجديدة!');
+        })();
+    </script>
+</body>
+</html>
